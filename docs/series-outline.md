@@ -4,7 +4,7 @@
 
 The series then builds a complete classic vector Asteroids on top of that exact setup. Everything stays **standalone SDL3**: plain C++20, SDL3 core only, and no engine. Audio uses SDL3 core audio streams with a tiny custom mixer, **never SDL_mixer**.
 
-Reference (for the author, optional for readers): Ervin's public [Ridejock/Asteroids](https://github.com/Ridejock/Asteroids), which is built on the Emerald engine. Useful files to cross-check behavior: `src/Shared/Ship.cpp`, `Asteroid.cpp`, `Bullet.h`, `Playfield.h`, `Saucer.cpp`, `ParticleEffects.cpp`, `HighScores.cpp`. The tutorial code is written fresh and doesn't depend on Emerald.
+Reference (for me, optional for readers): Ervin's public [Ridejock/Asteroids](https://github.com/Ridejock/Asteroids), which is built on the Emerald engine. Useful files to cross-check behavior: `src/Shared/Ship.cpp`, `Asteroid.cpp`, `Bullet.h`, `Playfield.h`, `Saucer.cpp`, `ParticleEffects.cpp`, `HighScores.cpp`. The tutorial code is written fresh and doesn't depend on Emerald.
 
 Each part ends with a runnable build, a short "what changed" diff, and a 1-post X summary.
 
@@ -37,7 +37,7 @@ A glyph is just a textured quad, the same one from Part 1. Beginners love seeing
 
 This is a fun retro approach, not the modern standard. Try it if you want a font that is entirely yours, with no font file and no license to track. For the HUD, stick with stb_truetype and an atlas.
 
-Years ago the author would take graph paper to a coffee shop, map a font pixel by pixel, and pack each row of pixels into bits for OpenGL's `glBitmap`. He wrote those rows in hex, the way the OpenGL Red Book does. The same idea still works, and the draw at the end is the one you already know:
+Years ago I would take graph paper to a coffee shop, map a font pixel by pixel, and pack each row of pixels into bits for OpenGL's `glBitmap`. I wrote those rows in hex, the way the OpenGL Red Book does. The same idea still works, and the draw at the end is the one you already know:
 
 1. Draw an 8×8 glyph on graph paper (5×7 works too). A filled square is a 1, an empty square is a 0. The leftmost square is the high bit.
 2. Write each row as one hex byte, with the bits in a comment so you can check the row against the paper. A glyph is a `const uint8_t` array, eight bytes for an 8×8 character.
@@ -62,7 +62,7 @@ constexpr uint8_t kGlyphA[8] = {
 
 The pixels are original, so the font is license-free.
 
-The big reason for the graph paper was shading, done in thirds. Each square was one of four levels: empty, 1/3, 2/3, or full. That is hand-made anti-aliasing. The author spent hours on each font doing the conversion by hand. One row, left square first:
+The big reason for the graph paper was shading, done in thirds. Each square was one of four levels: empty, 1/3, 2/3, or full. That is hand-made anti-aliasing. I spent hours on each font doing the conversion by hand. One row, left square first:
 
 ```text
 shades    ..:++:..

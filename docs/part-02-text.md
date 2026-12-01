@@ -6,7 +6,7 @@ A glyph is a textured quad, the same kind of quad as Part 1. This part bakes a f
 
 ![Part 2 on Lavapipe: the title and a live frame-time line](images/part-02-text-lavapipe.png)
 
-The finished program is [`parts/02-text/main.cpp`](../parts/02-text/main.cpp). The steps below are how to grow it. Each step adds one small piece. Type it in, build, and check the checkpoint before you continue. If you are reading the finished file instead of typing, the same checkpoints tell you what that piece is doing. A few early snippets are temporary and the next step replaces them. Those are marked.
+The finished program is [`parts/02-text/main.cpp`](../parts/02-text/main.cpp). The shaders are [`Text.vert.hlsl`](../parts/02-text/shaders/Text.vert.hlsl) and [`Text.frag.hlsl`](../parts/02-text/shaders/Text.frag.hlsl). The steps below are how to grow that program. Each step adds one small piece. The snippets highlight the key lines of that step, not the whole file. Type it in, build, and check the checkpoint before you continue. If you are reading the finished file instead of typing, the same checkpoints tell you what that piece is doing. A few early snippets are temporary and the next step replaces them. Those are marked.
 
 Press **T** in the finished program to switch fonts. `GUIDE_FRAMES=120 ./out/debug/text` quits after 120 frames.
 
@@ -67,7 +67,7 @@ This is the Part 1 device again. The clear proves the window and the GPU device 
 
 ## 2. Load the text shaders
 
-**Where:** add `LoadShader` above `main`, and call it after the device exists. The HLSL is `parts/02-text/shaders/Text.vert.hlsl` and `Text.frag.hlsl`. CMake copies `Text.vert.spv`, `.dxil`, and `.msl` to `shaders/` next to the executable.
+**Where:** add `LoadShader` above `main`, and call it after the device exists. The HLSL is [`parts/02-text/shaders/Text.vert.hlsl`](../parts/02-text/shaders/Text.vert.hlsl) and [`Text.frag.hlsl`](../parts/02-text/shaders/Text.frag.hlsl). CMake copies `Text.vert.spv`, `.dxil`, and `.msl` to `shaders/` next to the executable.
 
 ```cpp
 SDL_GPUShader* vertexShader =
@@ -83,6 +83,29 @@ The vertex shader has one uniform buffer (the window size, `b0` in `space1`) and
 **Build and run: you should see** the same dark window. The log does not say `No usable shader variant`.
 
 **If it doesn't work:** the loader looks next to the executable, in `shaders/Text.vert.spv` (or `.dxil` / `.msl`), not next to the source file. A wrong entry point fails inside `SDL_CreateGPUShader` and the log names the path.
+
+These are the types the next steps use. They match [`parts/02-text/main.cpp`](../parts/02-text/main.cpp). `kHandCharCount` is 95 (ASCII 32 through 126) from [`HandFont.hpp`](../parts/02-text/HandFont.hpp). `stbtt_fontinfo` comes from stb_truetype.
+
+```cpp
+struct Glyph {
+    float U0 = 0, V0 = 0, U1 = 0, V1 = 0;
+    float XOff = 0, YOff = 0;
+    float Width = 0, Height = 0;
+    float XAdvance = 0;
+};
+
+struct Atlas {
+    SDL_GPUTexture* Texture = nullptr;
+    std::array<Glyph, kHandCharCount> Glyphs{};
+    float LineHeight = 0;
+};
+
+struct TtfKerning {
+    stbtt_fontinfo Info{};
+    float Scale = 0;
+    bool Ready = false;
+};
+```
 
 ## 3. Bake ASCII 32–126 into an R8 atlas
 
@@ -134,14 +157,24 @@ This is the Part 1 texture upload with a one-channel format. Unmap before you re
 
 **Where:** in the frame loop, after the swapchain texture is non-null, bind the pipeline and draw six vertices for the letter **A** (glyph index `'A' - 32`). Use a hard-coded quad for now. The next steps replace it with `LayoutText`.
 
+Unlike Part 1's indexed quad, each glyph emits 6 vertices directly: two triangles, and no index buffer. `AppendQuad` writes those six corners into `vertices`. Copy `vertices` into a transfer buffer and upload that into a vertex buffer before the render pass, then `SDL_DrawGPUPrimitives` draws them. For this one letter the draw count is 6. Step 11 keeps that upload and expands it into one batched dynamic buffer for a whole string.
+
 ```cpp
+// (error checks omitted here; see the full code in parts/02-text/main.cpp)
 const Glyph& glyph = ttfAtlas.Glyphs['A' - 32];
 AppendQuad(vertices, 48.0f, 40.0f, glyph.Width, glyph.Height,
            glyph.U0, glyph.V0, glyph.U1, glyph.V1);
+
+// `vertices` is uploaded before the render pass. Step 11 batches this for a full string.
+void* mapped = SDL_MapGPUTransferBuffer(device, transfer, true);
+std::memcpy(mapped, vertices.data(), byteCount);
+SDL_UnmapGPUTransferBuffer(device, transfer);
+SDL_UploadToGPUBuffer(copy, &source, &destination, true);
+
 SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
 ```
 
-Push the window size as the vertex uniform first (`ScreenUniforms` is two floats for width and height, padded to 16 bytes). The vertex shader turns pixel positions into clip space, with y down. Part 1's quad uses the other convention, clip space with +Y up. The note above `kQuadVertices` in the Part 1 guide explains that, and why its texture V is flipped.
+Push the window size as the vertex uniform first (`ScreenUniforms` is two floats for width and height, padded to 16 bytes). The vertex shader maps those pixel positions into clip space. Y in the shader is `1.0 - 2.0 * pixelY / height`, so pixel y-down becomes clip-space y-up. Step 6 quotes both lines. Part 1's quad stores positions that are already in clip space, with +Y up. The note above `kQuadVertices` in the Part 1 guide explains that, and why its texture V is flipped.
 
 Leave blending off for this step. The sampler can be linear for a moment.
 
@@ -163,6 +196,13 @@ colorTarget.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SR
 colorTarget.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
 ```
 
+[`Text.vert.hlsl`](../parts/02-text/shaders/Text.vert.hlsl) maps pixel positions to clip space. X is `2.0 * pixelX / width - 1.0`. Y is `1.0 - 2.0 * pixelY / height`:
+
+```hlsl
+ndc.x = (input.Pixel.x / ScreenSize.x) * 2.0 - 1.0;
+ndc.y = 1.0 - (input.Pixel.y / ScreenSize.y) * 2.0;
+```
+
 The fragment shader writes coverage into alpha:
 
 ```hlsl
@@ -174,7 +214,7 @@ Empty texels now drop out. The letter edge fades instead of cutting a rectangle.
 
 **Build and run: you should see** a single cream-colored **A** on the dark window.
 
-**If it doesn't work:** if the rectangle from step 5 is still a solid block, `enable_blend` did not make it into the pipeline you bound. Rebuild the pipeline after the change. If the letter is upside down, the vertex shader's y flip is missing (`1 - pixelY / height`).
+**If it doesn't work:** if the rectangle from step 5 is still a solid block, `enable_blend` did not make it into the pipeline you bound. Rebuild the pipeline after the change. If the letter is upside down, the vertex shader's y flip is missing (`1.0 - 2.0 * pixelY / height`).
 
 ## 7. Lay out a string with advance
 
@@ -303,7 +343,7 @@ LayoutText(vertices, atlas, kerningPtr, 48.0f, 80.0f, message);
 
 This is a fun retro path, not the modern standard. Keep stb_truetype for real text. The bitmap font is here so you can see that the draw does not care where the atlas came from.
 
-Years ago the author would take graph paper to a coffee shop, map a font pixel by pixel, and pack each row into bits for OpenGL's `glBitmap`. He wrote the rows in hex, the way the OpenGL Red Book does. The high bit is the leftmost square.
+Years ago I would take graph paper to a coffee shop, map a font pixel by pixel, and pack each row into bits for OpenGL's `glBitmap`. I wrote the rows in hex, the way the OpenGL Red Book does. The high bit is the leftmost square.
 
 **Where:** `HandFont.hpp`. The letter **A** is the same picture as the series outline:
 
@@ -323,7 +363,7 @@ Years ago the author would take graph paper to a coffee shop, map a font pixel b
 
 Read a comment left to right and you are looking at the graph paper. `#` in the comment is a filled square. ASCII 32 through 126 are in that table, in order. The pixels are original, so this font is license-free. The running sample stays this 1-bit font, so **T** still flips between TTF and these chunky letters.
 
-The big reason for the graph paper was shading, done in thirds. Each square was one of four levels: empty, 1/3, 2/3, or full. That is hand-made anti-aliasing, and it is still the old-school path, not the modern standard. The author spent hours on each font doing this by hand. One row of the shaded **A** below, left square first:
+The big reason for the graph paper was shading, done in thirds. Each square was one of four levels: empty, 1/3, 2/3, or full. That is hand-made anti-aliasing, and it is still the old-school path, not the modern standard. I spent hours on each font doing this by hand. One row of the shaded **A** below, left square first:
 
 ```text
 shades    ..:++:..
