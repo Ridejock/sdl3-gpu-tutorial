@@ -4,66 +4,40 @@
 
 ![The finished sample: a spinning 8x8 checkerboard quad](images/screenshot-lavapipe.png)
 
-By the end you'll have one `src/main.cpp` (about 370 lines, comments included) and two tiny HLSL shaders that:
+By the end you'll have one `src/main.cpp` (about 380 lines, comments included) and two tiny HLSL shaders that:
 
 - open a window and create a GPU device (Vulkan, Direct3D 12, or Metal, picked by SDL),
 - upload a vertex buffer, an index buffer, and a texture,
 - draw a spinning textured quad every frame, and
 - shut down cleanly.
 
+You can run the finished spinning quad from the repo first, then walk through the sections. After Section 2 you can compile a window that only clears to the dark background.
+
 This is the same path a real engine takes. Each section links to the matching file in [Emerald](https://github.com/Ridejock/Emerald), a small open-source C++20 engine built on SDL GPU, if you want to see the "grown-up" version. You don't need Emerald for anything here.
 
 ---
 
-## 0. Setup: let an AI assistant do the plumbing (recommended)
+## 0. Setup: clone the repo and run it
 
-Build setup (CMake, fetching SDL3, compiling shaders) is the least interesting part of graphics programming, and it's exactly where beginners lose a weekend. Our advice: **let an AI coding assistant generate the project scaffolding, and spend your energy on the SDL GPU code.** A free tier of a common assistant is enough for this. You do not need a paid plan. An AI speeds up setup, but you should still read every line it writes. If you can't explain a line, ask the assistant what it does before you keep it.
+This repository already contains a working setup (`CMakeLists.txt`, `CMakePresets.json`, and precompiled shaders). The fastest way to start is to build that, see the spinning quad, and then read the rest of the guide against code you know runs.
 
-This repository already contains a working setup (`CMakeLists.txt`, `CMakePresets.json`, and precompiled shaders). You can build it from the [README](../README.md), or paste the prompts below into an assistant and recreate it yourself. Either way, run the checklist before you trust the project.
+You need CMake 3.24 or newer, a C++20 compiler, and a GPU (Lavapipe is enough on Linux). The first configure downloads and builds [SDL 3.4.16](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.16); that can take a few minutes. After that, rebuilds are quick. Linux package lists and a from-scratch CMake tour are in [Appendix A](#appendix-a-under-the-hood-diy-build-setup).
 
-### Prompts you can paste
+```sh
+git clone https://github.com/Ridejock/sdl3-gpu-tutorial.git
+cd sdl3-gpu-tutorial
+cmake --preset debug
+cmake --build --preset debug
+./out/debug/quad
+```
 
-**Prompt 1: project skeleton**
+On Visual Studio, use the "x64 Native Tools Command Prompt for VS 2022" and run `out\debug\Debug\quad.exe`. The `debug` preset name is the one in `CMakePresets.json`.
 
-> Create a minimal C++20 CMake project called `sdl3_gpu_quad` with a single `src/main.cpp`. Fetch SDL3 with CMake `FetchContent` from the official release tarball. Pin the latest stable SDL3 release (not SDL2, and not `main`) with a `URL_HASH SHA256`. Build SDL statically and turn off SDL tests and examples. Add an option `USE_SYSTEM_SDL3` that uses `find_package(SDL3 CONFIG)` instead. Add a `CMakePresets.json` with `debug` and `release` presets. Use warnings `/W4 /permissive-` on MSVC and `-Wall -Wextra -Wpedantic` elsewhere. Do not use SDL_mixer, SDL_image, or any other SDL satellite library. Use only SDL3 core. The copy of this project in the repo pins SDL 3.4.16; replace that pin if it is no longer the latest stable.
+You should see a spinning 8×8 checkerboard and a log line `GPU driver: vulkan` (or `direct3d12`, or `metal`). `GUIDE_FRAMES=120 ./out/debug/quad` quits after 120 frames.
 
-**Prompt 2: shader step**
+Already have SDL3 installed? Configure with `-DUSE_SYSTEM_SDL3=ON`. On Debian, the first SDL configure also needs `libxtst-dev` plus the X11 and Vulkan headers in Appendix A.
 
-> Add a CMake option `COMPILE_SHADERS` that defaults to ON. When it is ON and the `shadercross` CLI from SDL_shadercross is on PATH, add a post-build step that compiles `shaders/Quad.vert.hlsl` (vertex) and `shaders/Quad.frag.hlsl` (fragment) into SPIRV, DXIL, and MSL. Use `-s HLSL -d <FORMAT> -t <vertex|fragment> -e main -o <file>`. Write the results to a `shaders/` folder next to the executable as `Quad.vert.spv`, `.dxil`, `.msl` (and the same for frag). If the option is OFF, or `shadercross` isn't found, copy any precompiled files from the source `shaders/` folder instead.
-
-**Prompt 3: editor setup (pick one)**
-
-> Windows: set this up for VS Code with the CMake Tools extension and the MSVC x64 toolchain. Tell me which kit to select and how to build and run from a "x64 Native Tools" developer shell.
->
-> Linux: list the apt/dnf packages needed to build SDL3 from source (X11/Wayland and Vulkan headers), and the commands to configure, build, and run.
-
-Then paste in the `main.cpp` and shaders from this guide, or better, type them in yourself section by section.
-
-### One more prompt: make sure it is current
-
-Assistants are good at this setup, and they are often out of date. A common miss is an old SDL tag, SDL2 package names, or CMake that no longer matches the docs. Before you build, paste:
-
-> Check that this project uses the latest stable SDL3 release and current CMake setup; update anything outdated before building.
-
-Ask it to confirm four things: the pin is the latest stable SDL3 (not SDL2, and not `main`), SDL_shadercross is current, the CMake minimum version and commands are valid today, and the install steps match the current SDL docs for your OS. This repo pins SDL 3.4.16. If a newer stable tag is out, use that pin (still with a SHA256), and don't copy 3.4.16 just because it appears below.
-
-### What the assistant should give you
-
-- `CMakeLists.txt` with SDL3 pinned (an exact tag and a SHA256 hash, not `main` or a branch).
-- `CMakePresets.json` with debug and release.
-- A `COMPILE_SHADERS` option that runs shadercross when it is on PATH, and otherwise copies the precompiled `.spv`, `.dxil`, and `.msl` next to the exe.
-- Short build-and-run instructions for your OS.
-
-### Verify the AI's output (2-minute checklist)
-
-- [ ] **SDL version is pinned and current**: an exact release URL or tag, plus a hash. No `GIT_TAG main`, and not SDL2. The tag should be the latest stable SDL3, not an old one the assistant remembered.
-- [ ] **No SDL_mixer / SDL_image / SDL_ttf** in `CMakeLists.txt` or `#include`s. Only `#include <SDL3/SDL.h>`.
-- [ ] **Shader formats** match the formats your code passes to `SDL_CreateGPUDevice` (SPIRV, DXIL, MSL), with matching file extensions.
-- [ ] **Entry points:** `main` for SPIRV/DXIL, and `main0` for MSL generated by shadercross (SPIRV-Cross renames `main`).
-- [ ] **Builds clean** from a fresh build folder with warnings on.
-- [ ] **Runs**: the log prints `GPU driver: vulkan` (or `direct3d12` / `metal`) and you see the spinning checkerboard.
-
-If any box fails, paste the exact error back to the assistant. Want to know what it did under the hood? See [Appendix A](#appendix-a-under-the-hood-diy-build-setup).
+Building from scratch with an AI assistant is optional, for people who want to recreate the project themselves. Those prompts and a 2-minute checklist are in [Appendix B](#appendix-b-from-scratch-with-an-ai-assistant).
 
 ---
 
@@ -86,6 +60,7 @@ Static data (shaders, buffers, textures, pipelines) is created once. The frame l
 ## 2. Window + GPU device
 
 ```cpp
+// (error checks omitted here; see the full listings in Checkpoint A and Section 10)
 if (!SDL_Init(SDL_INIT_VIDEO)) { /* SDL_GetError() */ }
 SDL_Window* window = SDL_CreateWindow("SDL3 GPU quad", 960, 540, SDL_WINDOW_RESIZABLE);
 
@@ -96,6 +71,8 @@ SDL_GPUDevice* device = SDL_CreateGPUDevice(
 SDL_ClaimWindowForGPUDevice(device, window);
 ```
 
+Mid-guide snippets omit most checks so the steps stay readable. The complete listings check every call.
+
 - The first argument is a **promise**: "I can supply shaders in these formats." SDL only picks a backend that accepts one of them: Vulkan takes SPIRV, D3D12 takes DXIL, and Metal takes MSL.
 - In SDL3, most functions return `bool` (true means success). Check it and print `SDL_GetError()`.
 - `SDL_ClaimWindowForGPUDevice` gives the window a swapchain, which is the set of images you draw into and present.
@@ -103,11 +80,116 @@ SDL_ClaimWindowForGPUDevice(device, window);
 
 > Emerald: `src/Renderer/Renderer.cpp` (device creation, claim, present-mode choice).
 
+### Checkpoint A: a window cleared to dark blue
+
+You now have enough to open a window, create a device, claim a swapchain, and clear it. There are no shaders, buffers, textures, or pipelines yet. If this window appears and the log prints a GPU driver, SDL3, the driver, and the swapchain all work. Anything that breaks later is in the code you add after this.
+
+The complete program is [`parts/01-clear/main.cpp`](../parts/01-clear/main.cpp). Build it from the repo root:
+
+```sh
+cmake --preset debug
+cmake --build --preset debug --target clear
+./out/debug/clear
+```
+
+Visual Studio writes `out\debug\Debug\clear.exe`. You should see a dark empty window and `GPU driver: vulkan` (or `direct3d12`, or `metal`). Close the window, or use `GUIDE_FRAMES=120` as in the finished sample.
+
+The clear color is the same dark blue-gray the finished quad uses (`0.08, 0.09, 0.12`). `SDL_GPU_LOADOP_CLEAR` fills the swapchain with that color at the start of the pass. The listing below is the whole program, with error checks.
+
+```cpp
+// parts/01-clear/main.cpp - Checkpoint A: window, device, swapchain, clear.
+// No shaders, buffers, or textures. Build: cmake --build --preset debug --target clear
+#include <SDL3/SDL.h>
+
+int main(int, char**)
+{
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        SDL_Log("SDL_Init: %s", SDL_GetError());
+        return 1;
+    }
+
+    SDL_Window* window = SDL_CreateWindow("SDL3 GPU clear", 960, 540, SDL_WINDOW_RESIZABLE);
+    if (!window) {
+        SDL_Log("SDL_CreateWindow: %s", SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+
+    SDL_GPUDevice* device = SDL_CreateGPUDevice(
+        SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL,
+        true /* debug mode: validation messages while learning */,
+        nullptr /* let SDL pick the driver */);
+    if (!device || !SDL_ClaimWindowForGPUDevice(device, window)) {
+        SDL_Log("GPU setup failed: %s", SDL_GetError());
+        if (device)
+            SDL_DestroyGPUDevice(device);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+    SDL_Log("GPU driver: %s", SDL_GetGPUDeviceDriver(device));
+
+    const char* framesEnv = SDL_getenv("GUIDE_FRAMES");
+    const int maxFrames = framesEnv ? SDL_atoi(framesEnv) : 0;
+    int frame = 0;
+    bool running = true;
+
+    while (running) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_EVENT_QUIT)
+                running = false;
+        }
+
+        SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device);
+        if (!cmd) {
+            SDL_Log("SDL_AcquireGPUCommandBuffer: %s", SDL_GetError());
+            break;
+        }
+
+        SDL_GPUTexture* swapchain = nullptr;
+        Uint32 width = 0;
+        Uint32 height = 0;
+        if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, window, &swapchain, &width, &height)) {
+            SDL_Log("SDL_WaitAndAcquireGPUSwapchainTexture: %s", SDL_GetError());
+            SDL_CancelGPUCommandBuffer(cmd); // allowed: nothing was acquired
+            break;
+        }
+
+        // Null swapchain is not an error (minimized or hidden window): skip the
+        // pass, but still submit.
+        if (swapchain) {
+            SDL_GPUColorTargetInfo target{};
+            target.texture = swapchain;
+            target.clear_color = SDL_FColor{0.08f, 0.09f, 0.12f, 1.0f};
+            target.load_op = SDL_GPU_LOADOP_CLEAR;
+            target.store_op = SDL_GPU_STOREOP_STORE;
+            SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &target, 1, nullptr);
+            SDL_EndGPURenderPass(pass);
+        }
+
+        SDL_SubmitGPUCommandBuffer(cmd);
+
+        if (maxFrames > 0 && ++frame >= maxFrames)
+            running = false;
+    }
+
+    SDL_WaitForGPUIdle(device);
+    SDL_ReleaseWindowFromGPUDevice(device, window);
+    SDL_DestroyGPUDevice(device);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}
+```
+
+If this window works, continue to shaders in Section 3. The finished spinning quad is Checkpoint B at the end of the guide.
+
 ---
 
 ## 3. Shaders: write HLSL once
 
-Every backend wants different bytecode. The easy path is to **write HLSL once and compile it offline with [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross)** into all three formats. This repo already ships those outputs in [`shaders/`](../shaders/), so you can run the sample without installing shadercross. Regenerate them whenever the HLSL changes:
+Every backend wants different bytecode. SPIR-V, DXIL, and MSL are the compiled shader formats Vulkan, Direct3D 12, and Metal actually run. The easy path is to **write HLSL (High-Level Shading Language) once and compile it offline with [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross)** into those three. This repo already ships those outputs in [`shaders/`](../shaders/), so you can run the sample without installing shadercross. Regenerate them whenever the HLSL changes:
 
 ```sh
 shadercross Quad.vert.hlsl -s HLSL -d SPIRV -t vertex -e main -o Quad.vert.spv
@@ -122,6 +204,7 @@ shadercross Quad.vert.hlsl -s HLSL -d MSL   -t vertex -e main -o Quad.vert.msl
 Ask the device what it accepts with `SDL_GetGPUShaderFormats`, then load the first matching file:
 
 ```cpp
+// (error checks omitted here; see the full code in Section 10)
 struct ShaderVariant { SDL_GPUShaderFormat Format; const char* Extension; const char* EntryPoint; };
 constexpr std::array<ShaderVariant, 3> kShaderVariants{{
     {SDL_GPU_SHADERFORMAT_SPIRV, "spv",  "main"},
@@ -158,6 +241,8 @@ SDL GPU maps HLSL registers to its own binding slots with a **fixed convention**
 
 Indices start at 0 with no gaps. So our vertex uniform is `register(b0, space1)`, which is **vertex uniform slot 0**, and our fragment texture and sampler are `register(t0, space2)` / `register(s0, space2)`, which is **fragment sampler slot 0**. Vertex inputs use `TEXCOORD0`, `TEXCOORD1`, and so on, matching vertex attribute `location` 0, 1, and so on.
 
+A uniform (the `cbuffer` here) is a small block of values sent to the shader each frame. This one carries the rotation and the window aspect. The frame loop pushes it with `SDL_PushGPUVertexUniformData`.
+
 ```hlsl
 // Quad.vert.hlsl (excerpt)
 cbuffer Uniforms : register(b0, space1) { float4 RotAspect; };
@@ -181,6 +266,7 @@ float4 main(float2 texCoord : TEXCOORD0) : SV_Target0
 A pipeline bakes the shaders, the vertex layout, and the render target format into one object:
 
 ```cpp
+// (error checks omitted here; see the full code in Section 10)
 SDL_GPUColorTargetDescription colorTarget{};
 colorTarget.format = SDL_GetGPUSwapchainTextureFormat(device, window); // must match the swapchain
 
@@ -210,6 +296,8 @@ info.target_info.num_color_targets = 1;
 SDL_GPUGraphicsPipeline* pipeline = SDL_CreateGPUGraphicsPipeline(device, &info);
 ```
 
+The GPU draws triangles. The index buffer in Section 10 lists two of them that make the quad. `offsetof(Vertex, X)` is the byte offset of that field inside `Vertex`. `SDL_GPU_VERTEXINPUTRATE_VERTEX` means one set of attributes per vertex, not per instance.
+
 Once the pipeline exists you can `SDL_ReleaseGPUShader` both shaders, because the pipeline keeps what it needs. To add alpha blending, fill in `colorTarget.blend_state` (see `src/Renderer/Pipeline.cpp` in Emerald).
 
 ---
@@ -221,6 +309,7 @@ GPU buffers aren't CPU-visible. Uploads always take the same route:
 **CPU memory → transfer buffer (map + memcpy) → copy pass → GPU buffer**
 
 ```cpp
+// (error checks omitted here; see the full code in Section 10)
 SDL_GPUBuffer* CreateBufferWithData(SDL_GPUDevice* device, SDL_GPUBufferUsageFlags usage,
                                     std::span<const std::byte> bytes)
 {
@@ -255,21 +344,26 @@ SDL_GPUBuffer* CreateBufferWithData(SDL_GPUDevice* device, SDL_GPUBufferUsageFla
 }
 
 // usage
+// std::as_bytes(std::span(kQuadVertices)) turns the typed array into a raw byte view plus a byte length.
 SDL_GPUBuffer* vbo = CreateBufferWithData(device, SDL_GPU_BUFFERUSAGE_VERTEX,
                                           std::as_bytes(std::span(kQuadVertices)));
+// std::as_bytes(std::span(kQuadIndices)) turns the typed array into a raw byte view plus a byte length.
 SDL_GPUBuffer* ibo = CreateBufferWithData(device, SDL_GPU_BUFFERUSAGE_INDEX,
                                           std::as_bytes(std::span(kQuadIndices)));
 ```
 
-`std::span` + `std::as_bytes` lets one helper take any array.
+`std::span` is a C++20 view of a contiguous array: a pointer plus a count, with no copy. `std::as_bytes` reinterprets that view as raw bytes and gives you the byte length, so one upload helper can take vertices, indices, or any other typed array.
+
+The six indices are explained next to `kQuadIndices` in Section 10.
 
 ---
 
 ## 6. Texture + sampler
 
-Textures use the same route, with `SDL_UploadToGPUTexture`. The sample generates an 8x8 checkerboard in code, so you don't need an image loader:
+Textures use the same route, with `SDL_UploadToGPUTexture`. The sample generates an 8x8 checkerboard in code, so you don't need an image loader. `SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM` stores each channel as a byte. UNORM means each 0–255 channel becomes 0.0–1.0 in the shader.
 
 ```cpp
+// (error checks omitted here; see the full code in Section 10)
 SDL_GPUTextureCreateInfo info{};
 info.type = SDL_GPU_TEXTURETYPE_2D;
 info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -296,6 +390,7 @@ SDL_UploadToGPUTexture(copy, &source, &destination, false);
 A sampler says *how* to read the texture:
 
 ```cpp
+// (error checks omitted here; see the full code in Section 10)
 SDL_GPUSamplerCreateInfo samplerInfo{};
 samplerInfo.min_filter = SDL_GPU_FILTER_NEAREST;   // crisp pixel art
 samplerInfo.mag_filter = SDL_GPU_FILTER_NEAREST;
@@ -315,6 +410,7 @@ SDL_GPUSampler* sampler = SDL_CreateGPUSampler(device, &samplerInfo);
 Every frame follows the same seven steps:
 
 ```cpp
+// (error checks omitted here; see the full code in Section 10)
 SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device);           // 1. record
 
 SDL_GPUTexture* swapchain = nullptr;
@@ -350,6 +446,8 @@ SDL_SubmitGPUCommandBuffer(cmd);                                            // 7
 ```
 
 Submitting a command buffer that acquired a swapchain texture also **presents** it. There's no separate "swap buffers" call.
+
+`load_op` is what happens to the target at the start of the pass (we `CLEAR` it). `store_op` is whether to keep the pixels at the end (`STORE` so they can be presented). The `InvAspect` uniform (`height / width`) keeps the quad square on a wide window. The vertex shader multiplies `p.x` by that value.
 
 ![One frame, sketched: acquire, draw when the swapchain exists, submit](images/code-frame-loop.png)
 
@@ -397,6 +495,8 @@ The full files live in the repo, next to this guide:
 - [`shaders/Quad.vert.hlsl`](../shaders/Quad.vert.hlsl) and [`shaders/Quad.frag.hlsl`](../shaders/Quad.frag.hlsl)
 - [`CMakeLists.txt`](../CMakeLists.txt) and [`CMakePresets.json`](../CMakePresets.json)
 
+**Checkpoint B.** This is the program you already ran in Section 0: shaders, buffers, the in-code checkerboard, the sampler, and the spinning quad. If Checkpoint A still works and this does not, the new code is in the shaders, the vertex layout, the uploads, or the bind/draw calls.
+
 ### `main.cpp`
 
 ```cpp
@@ -418,6 +518,12 @@ struct Vertex {
     float U, V; // texcoord, location 1
 };
 
+// These X/Y positions are in clip space, also called NDC (normalized device
+// coordinates): (0, 0) is the center of the window, +X is right, and +Y is up,
+// so ±0.5 places the quad in the middle of the screen. U and V are texture
+// coordinates, and they use a different origin: (0, 0) is the top-left of the
+// image and V grows downward, which is why the bottom vertices have V = 1 and
+// the top vertices have V = 0.
 constexpr std::array<Vertex, 4> kQuadVertices{{
     {-0.5f, -0.5f, 0.0f, 1.0f},
     {0.5f, -0.5f, 1.0f, 1.0f},
@@ -425,6 +531,8 @@ constexpr std::array<Vertex, 4> kQuadVertices{{
     {-0.5f, 0.5f, 0.0f, 0.0f},
 }};
 constexpr std::array<Uint16, 6> kQuadIndices{0, 1, 2, 0, 2, 3};
+// GPUs draw triangles, not quads, so these six indices stitch the four corners
+// into two triangles: (0, 1, 2) and (0, 2, 3).
 
 // One shader variant per backend. SPIRV-Cross renames `main` to `main0` in MSL.
 struct ShaderVariant {
@@ -673,8 +781,10 @@ int main(int, char**)
     SDL_ReleaseGPUShader(device, fragmentShader);
 
     // 4. Static data: vertex/index buffers, texture, sampler.
+    // std::as_bytes(std::span(kQuadVertices)) turns the typed array into a raw byte view plus a byte length.
     SDL_GPUBuffer* vertexBuffer = CreateBufferWithData(device, SDL_GPU_BUFFERUSAGE_VERTEX,
                                                        std::as_bytes(std::span(kQuadVertices)));
+    // std::as_bytes(std::span(kQuadIndices)) turns the typed array into a raw byte view plus a byte length.
     SDL_GPUBuffer* indexBuffer = CreateBufferWithData(device, SDL_GPU_BUFFERUSAGE_INDEX,
                                                       std::as_bytes(std::span(kQuadIndices)));
     const auto checker = MakeCheckerboard();
@@ -835,7 +945,7 @@ This guide is Part 1 of a series. Part 2 draws text next, step by step in [part-
 
 ## Appendix A: Under the hood (DIY build setup)
 
-Skip this if your AI-generated setup works. It's here so you know what that setup is doing.
+This is the hand-written CMake, shader, and OS setup the repo already has. Skip it if `cmake --preset debug` already built. Read it if you want to see what that build is doing, or if configure failed.
 
 **CMake + SDL3.** `CMakeLists.txt` downloads SDL's official release tarball with `FetchContent`, pinned by version **and** SHA256, so every build gets the same SDL:
 
@@ -876,6 +986,59 @@ cmake --preset debug && cmake --build --preset debug && ./out/debug/quad
 Or use your distro's SDL3 (Debian 13 ships 3.2.x, which has the full GPU API used here) with `-DUSE_SYSTEM_SDL3=ON`.
 
 **No-shadercross fallback for SPIR-V only.** `glslangValidator -D -V -S vert -e main -o Quad.vert.spv Quad.vert.hlsl` compiles this guide's HLSL to SPIR-V with the same set/binding layout. That's enough for Vulkan, but use shadercross for DXIL/MSL.
+
+---
+
+## Appendix B: From scratch with an AI assistant
+
+Use this only if you want to recreate the project without cloning the finished setup, or if you are curious how that setup was written. A free tier of a common assistant is enough. Read every line it writes. If you cannot explain a line, ask what it does before you keep it. A hallucinated CMake flag or shadercross option is hard for a beginner to debug. Then run the checklist before you trust the project.
+
+Build setup (CMake, fetching SDL3, compiling shaders) is the least interesting part of graphics programming, and it's exactly where beginners lose a weekend. An assistant can generate the project scaffolding so you can spend your energy on the SDL GPU code. You do not need a paid plan.
+
+### Prompts you can paste
+
+**Prompt 1: project skeleton**
+
+> Create a minimal C++20 CMake project called `sdl3_gpu_quad` with a single `src/main.cpp`. Fetch SDL3 with CMake `FetchContent` from the official release tarball. Pin the latest stable SDL3 release (not SDL2, and not `main`) with a `URL_HASH SHA256`. Build SDL statically and turn off SDL tests and examples. Add an option `USE_SYSTEM_SDL3` that uses `find_package(SDL3 CONFIG)` instead. Add a `CMakePresets.json` with `debug` and `release` presets. Use warnings `/W4 /permissive-` on MSVC and `-Wall -Wextra -Wpedantic` elsewhere. Do not use SDL_mixer, SDL_image, or any other SDL satellite library. Use only SDL3 core. The copy of this project in the repo pins SDL 3.4.16; replace that pin if it is no longer the latest stable.
+
+**Prompt 2: shader step**
+
+> Add a CMake option `COMPILE_SHADERS` that defaults to ON. When it is ON and the `shadercross` CLI from SDL_shadercross is on PATH, add a post-build step that compiles `shaders/Quad.vert.hlsl` (vertex) and `shaders/Quad.frag.hlsl` (fragment) into SPIRV, DXIL, and MSL. Use `-s HLSL -d <FORMAT> -t <vertex|fragment> -e main -o <file>`. Write the results to a `shaders/` folder next to the executable as `Quad.vert.spv`, `.dxil`, `.msl` (and the same for frag). If the option is OFF, or `shadercross` isn't found, copy any precompiled files from the source `shaders/` folder instead.
+
+**Prompt 3: editor setup (pick one)**
+
+> Windows: set this up for VS Code with the CMake Tools extension and the MSVC x64 toolchain. Tell me which kit to select and how to build and run from a "x64 Native Tools" developer shell.
+>
+> Linux: list the apt/dnf packages needed to build SDL3 from source (X11/Wayland and Vulkan headers), and the commands to configure, build, and run.
+
+Then paste in the `main.cpp` and shaders from this guide, or better, type them in yourself section by section. A first milestone is Checkpoint A: paste [`parts/01-clear/main.cpp`](../parts/01-clear/main.cpp) into your `src/main.cpp`, build, and confirm the dark cleared window before you replace it with the Section 10 program.
+
+### One more prompt: make sure it is current
+
+Assistants are good at this setup, and they are often out of date. A common miss is an old SDL tag, SDL2 package names, or CMake that no longer matches the docs. Before you build, paste:
+
+> Check that this project uses the latest stable SDL3 release and current CMake setup; update anything outdated before building.
+
+Ask it to confirm four things: the pin is the latest stable SDL3 (not SDL2, and not `main`), SDL_shadercross is current, the CMake minimum version and commands are valid today, and the install steps match the current SDL docs for your OS. This repo pins SDL 3.4.16. If a newer stable tag is out, use that pin (still with a SHA256), and don't copy 3.4.16 just because it appears below.
+
+### What the assistant should give you
+
+- `CMakeLists.txt` with SDL3 pinned (an exact tag and a SHA256 hash, not `main` or a branch).
+- `CMakePresets.json` with debug and release.
+- A `COMPILE_SHADERS` option that runs shadercross when it is on PATH, and otherwise copies the precompiled `.spv`, `.dxil`, and `.msl` next to the exe.
+- Short build-and-run instructions for your OS.
+
+### Verify the AI's output (2-minute checklist)
+
+- [ ] **SDL version is pinned and current**: an exact release URL or tag, plus a hash. No `GIT_TAG main`, and not SDL2. The tag should be the latest stable SDL3, not an old one the assistant remembered.
+- [ ] **No SDL_mixer / SDL_image / SDL_ttf** in `CMakeLists.txt` or `#include`s. Only `#include <SDL3/SDL.h>`.
+- [ ] **Shader formats** match the formats your code passes to `SDL_CreateGPUDevice` (SPIRV, DXIL, MSL), with matching file extensions.
+- [ ] **Entry points:** `main` for SPIRV/DXIL, and `main0` for MSL generated by shadercross (SPIRV-Cross renames `main`).
+- [ ] **Builds clean** from a fresh build folder with warnings on.
+- [ ] **First milestone**: a window that only clears to the dark background (Checkpoint A, `parts/01-clear`) runs and the log prints `GPU driver: vulkan` (or `direct3d12` / `metal`).
+- [ ] **Runs**: the log prints `GPU driver: vulkan` (or `direct3d12` / `metal`) and you see the spinning checkerboard.
+
+If any box fails, paste the exact error back to the assistant. Want to know what it did under the hood? See [Appendix A](#appendix-a-under-the-hood-diy-build-setup).
 
 ---
 

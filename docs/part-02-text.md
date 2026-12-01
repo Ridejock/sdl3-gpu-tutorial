@@ -1,3 +1,5 @@
+**Previously:** [Part 1: From Window to Textured Quad](guide.md). The series code is in [this repository](https://github.com/Ridejock/sdl3-gpu-tutorial).
+
 # Part 2: drawing text
 
 A glyph is a textured quad, the same kind of quad as Part 1. This part bakes a font into one atlas, uploads it, and draws a string as a row of those quads.
@@ -42,6 +44,7 @@ Visual Studio writes `out\debug\Debug\text.exe`.
 **Where:** `parts/02-text/main.cpp`, the whole file for now. **CMake:** the `text` target in `CMakeLists.txt` already builds this file and links `SDL3::SDL3`.
 
 ```cpp
+// (error checks omitted here; see the full code in Part 1 Checkpoint A and parts/02-text/main.cpp)
 if (!SDL_Init(SDL_INIT_VIDEO)) {
     SDL_Log("SDL_Init: %s", SDL_GetError());
     return 1;
@@ -54,7 +57,7 @@ SDL_ClaimWindowForGPUDevice(device, window);
 SDL_Log("GPU driver: %s", SDL_GetGPUDeviceDriver(device));
 ```
 
-In the frame loop, acquire a command buffer and the swapchain, clear to the same dark color as Part 1 (`0.08, 0.09, 0.12`), and submit. Copy that loop from Part 1 and leave the draw out.
+In the frame loop, acquire a command buffer and the swapchain, clear to the same dark color as Part 1 (`0.08, 0.09, 0.12`), and submit. Use the same loop as Part 1 Checkpoint A ([`parts/01-clear/main.cpp`](../parts/01-clear/main.cpp)), with the window title changed, and leave the draw out.
 
 This is the Part 1 device again. The clear proves the window and the GPU device work before any font code can confuse you.
 
@@ -138,7 +141,7 @@ AppendQuad(vertices, 48.0f, 40.0f, glyph.Width, glyph.Height,
 SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
 ```
 
-Push the window size as the vertex uniform first (`ScreenUniforms` is two floats for width and height, padded to 16 bytes). The vertex shader turns pixel positions into clip space, with y down.
+Push the window size as the vertex uniform first (`ScreenUniforms` is two floats for width and height, padded to 16 bytes). The vertex shader turns pixel positions into clip space, with y down. Part 1's quad uses the other convention, clip space with +Y up. The note above `kQuadVertices` in the Part 1 guide explains that, and why its texture V is flipped.
 
 Leave blending off for this step. The sampler can be linear for a moment.
 
@@ -254,6 +257,7 @@ samplerInfo.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
 **Where:** create one vertex buffer and one transfer buffer at startup, both `kVertexBytes` large (`128` glyphs times 6 vertices). Each frame, fill a `std::vector<Vertex>` with `LayoutText`, then upload that range before the render pass.
 
 ```cpp
+// (error checks omitted here; see the full code in parts/02-text/main.cpp)
 void* mapped = SDL_MapGPUTransferBuffer(device, transfer, true);
 std::memcpy(mapped, vertices.data(), byteCount);
 SDL_UnmapGPUTransferBuffer(device, transfer);
@@ -385,4 +389,4 @@ The finished files:
 - [`parts/02-text/fonts/`](../parts/02-text/fonts/) is Atkinson Hyperlegible and `OFL.txt`.
 - [`parts/02-text/third_party/`](../parts/02-text/third_party/) is stb_truetype and its license note.
 
-Part 1's `quad` target is unchanged. `cmake --build --preset debug` builds both.
+Part 1's `quad` target is unchanged. `cmake --build --preset debug` also builds `clear` (Part 1 Checkpoint A) and `text`.
