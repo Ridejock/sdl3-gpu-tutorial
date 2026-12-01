@@ -81,6 +81,11 @@ target_link_libraries(quad PRIVATE SDL3::SDL3)
 sdl3_gpu_apply_warnings(quad)
 sdl3_gpu_shaders(quad "${CMAKE_SOURCE_DIR}/shaders" Quad.vert vertex Quad.frag fragment)
 
+# Checkpoint A (Part 1, after the window and device). No shaders or buffers.
+add_executable(clear parts/01-clear/main.cpp)
+target_link_libraries(clear PRIVATE SDL3::SDL3)
+sdl3_gpu_apply_warnings(clear)
+
 # Part 2. The quad target above is unchanged.
 add_executable(text
     parts/02-text/main.cpp

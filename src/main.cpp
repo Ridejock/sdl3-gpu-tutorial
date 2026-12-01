@@ -16,6 +16,12 @@ struct Vertex {
     float U, V; // texcoord, location 1
 };
 
+// These X/Y positions are in clip space, also called NDC (normalized device
+// coordinates): (0, 0) is the center of the window, +X is right, and +Y is up,
+// so ±0.5 places the quad in the middle of the screen. U and V are texture
+// coordinates, and they use a different origin: (0, 0) is the top-left of the
+// image and V grows downward, which is why the bottom vertices have V = 1 and
+// the top vertices have V = 0.
 constexpr std::array<Vertex, 4> kQuadVertices{{
     {-0.5f, -0.5f, 0.0f, 1.0f},
     {0.5f, -0.5f, 1.0f, 1.0f},
@@ -23,6 +29,8 @@ constexpr std::array<Vertex, 4> kQuadVertices{{
     {-0.5f, 0.5f, 0.0f, 0.0f},
 }};
 constexpr std::array<Uint16, 6> kQuadIndices{0, 1, 2, 0, 2, 3};
+// GPUs draw triangles, not quads, so these six indices stitch the four corners
+// into two triangles: (0, 1, 2) and (0, 2, 3).
 
 // One shader variant per backend. SPIRV-Cross renames `main` to `main0` in MSL.
 struct ShaderVariant {
@@ -271,8 +279,10 @@ int main(int, char**)
     SDL_ReleaseGPUShader(device, fragmentShader);
 
     // 4. Static data: vertex/index buffers, texture, sampler.
+    // std::as_bytes(std::span(kQuadVertices)) turns the typed array into a raw byte view plus a byte length.
     SDL_GPUBuffer* vertexBuffer = CreateBufferWithData(device, SDL_GPU_BUFFERUSAGE_VERTEX,
                                                        std::as_bytes(std::span(kQuadVertices)));
+    // std::as_bytes(std::span(kQuadIndices)) turns the typed array into a raw byte view plus a byte length.
     SDL_GPUBuffer* indexBuffer = CreateBufferWithData(device, SDL_GPU_BUFFERUSAGE_INDEX,
                                                       std::as_bytes(std::span(kQuadIndices)));
     const auto checker = MakeCheckerboard();

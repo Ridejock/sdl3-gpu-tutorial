@@ -4,27 +4,41 @@ A small C++20 tutorial: open a window, create an SDL GPU device, and draw a spin
 
 ![The finished sample: a spinning 8x8 checkerboard quad](docs/images/screenshot-lavapipe.png)
 
-**New here?** Let an AI assistant do the build setup, then check its work against a short list. A free tier of a common assistant is enough. You do not need a paid plan. The [guide](docs/guide.md) has paste-ready prompts and that checklist. Hand-written CMake is an appendix, for when you want to see what the assistant did.
-
-**Stay current.** Assistants often suggest an old SDL tag, SDL2 packages, or stale CMake. Before you build, paste: `Check that this project uses the latest stable SDL3 release and current CMake setup; update anything outdated before building.` Ask it to confirm SDL_shadercross, the CMake minimum, and the install steps as well.
+**New here?** Clone this repository, build it, and run the spinning quad. The [guide](docs/guide.md) walks through that program. After Section 2, `clear` is a smaller checkpoint that only opens a window and clears it. Building the project from scratch with an AI assistant is optional. Those prompts and a 2-minute checklist are in [Appendix B of the guide](docs/guide.md#appendix-b-from-scratch-with-an-ai-assistant).
 
 ## Build and run
 
-You need CMake 3.24 or newer, a C++20 compiler, and a GPU (Lavapipe is enough on Linux). The default build downloads [SDL 3.4.16](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.16) and checks its SHA256. Nothing else is fetched.
+You need CMake 3.24 or newer, a C++20 compiler, and a GPU (Lavapipe is enough on Linux). The first configure downloads and builds [SDL 3.4.16](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.16) and checks its SHA256. That can take a few minutes. Later rebuilds are quick. Nothing else is fetched.
 
 ```sh
+git clone https://github.com/Ridejock/sdl3-gpu-tutorial.git
+cd sdl3-gpu-tutorial
 cmake --preset debug
 cmake --build --preset debug
+./out/debug/quad
 ```
 
-The build produces two programs. `quad` is Part 1. `text` is Part 2. With Makefiles or Ninja they are `./out/debug/quad` and `./out/debug/text`. With Visual Studio they are `out\debug\Debug\quad.exe` and `out\debug\Debug\text.exe`. Release uses `release` in place of `debug`.
+On Visual Studio, use the "x64 Native Tools Command Prompt for VS 2022" and run `out\debug\Debug\quad.exe`. The `debug` preset name is the one in `CMakePresets.json`.
+
+The default build produces three programs:
+
+| Program | What it is | Ninja or Makefiles | Visual Studio |
+| --- | --- | --- | --- |
+| `clear` | Part 1 Checkpoint A: a window cleared to dark blue, no shaders | `./out/debug/clear` | `out\debug\Debug\clear.exe` |
+| `quad` | Part 1: the spinning checkerboard | `./out/debug/quad` | `out\debug\Debug\quad.exe` |
+| `text` | Part 2: a title and a live frame-time line | `./out/debug/text` | `out\debug\Debug\text.exe` |
+
+Release uses the `release` preset and `out/release` (Visual Studio: `out\release\Release\`).
 
 ```sh
-GUIDE_FRAMES=120 ./out/debug/quad   # quit after 120 frames
+GUIDE_FRAMES=120 ./out/debug/clear  # quit after 120 frames
+GUIDE_FRAMES=120 ./out/debug/quad
 GUIDE_FRAMES=120 ./out/debug/text
 ```
 
-The log line `GPU driver: vulkan` (or `direct3d12`, or `metal`) means SDL picked a backend. `quad` shows the spinning checkerboard. `text` shows a title and a live frame-time line. Press **T** to switch between the font atlas and the hand-drawn bitmap font. The walkthrough is [Part 2: text](docs/part-02-text.md).
+The log line `GPU driver: vulkan` (or `direct3d12`, or `metal`) means SDL picked a backend. `clear` is a dark empty window. `quad` shows the spinning checkerboard. `text` shows a title and a live frame-time line. Press **T** to switch between the font atlas and the hand-drawn bitmap font. The walkthrough is [Part 2: text](docs/part-02-text.md).
+
+`cmake --build --preset debug --target clear` builds only the checkpoint.
 
 Already have SDL3 installed? Configure with `-DUSE_SYSTEM_SDL3=ON`.
 
