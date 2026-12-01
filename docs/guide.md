@@ -152,7 +152,7 @@ int main(int, char**)
         Uint32 height = 0;
         if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, window, &swapchain, &width, &height)) {
             SDL_Log("SDL_WaitAndAcquireGPUSwapchainTexture: %s", SDL_GetError());
-            SDL_CancelGPUCommandBuffer(cmd); // allowed: nothing was acquired
+            SDL_CancelGPUCommandBuffer(cmd); // nothing was acquired; do not submit failed commands
             break;
         }
 
@@ -478,7 +478,7 @@ SDL_Quit();
 
 1. **Null swapchain texture isn't an error.** `SDL_WaitAndAcquireGPUSwapchainTexture` returns `true` but gives you `NULL` when the window is minimized or hidden. Skip drawing, but **still submit** the command buffer. And never call `SDL_CancelGPUCommandBuffer` *after* a swapchain texture was acquired, because the wiki says that's an error.
 2. **Uniform slots and spaces.** `SDL_PushGPUVertexUniformData(cmd, 0, ...)` feeds `register(b0, space1)`, and `SDL_PushGPUFragmentUniformData(cmd, 0, ...)` feeds `register(b0, space3)`. Using the wrong space compiles fine and then silently reads garbage. Uniform data follows **std140** layout, so pad `float3` to 16 bytes or just use `float4`. Uniforms are for small data (around a matrix). For more, use a storage buffer.
-3. **Resource counts must match the shader.** `num_samplers`, `num_uniform_buffers`, `num_storage_textures`, and `num_storage_buffers` in `SDL_GPUShaderCreateInfo` must equal what the HLSL declares. shadercross can emit a reflection JSON with these counts (Emerald reads it in `Shader.cpp`), so you don't have to hand-maintain them.
+3. **Resource counts must match the shader.** `num_samplers`, `num_uniform_buffers`, `num_storage_textures`, and `num_storage_buffers` in `SDL_GPUShaderCreateInfo` must equal what the HLSL declares. shadercross can emit a reflection JSON with these counts (Emerald reads it in `src/Renderer/Shader.cpp`), so you don't have to hand-maintain them.
 4. **The `cycle` flag.** `SDL_MapGPUTransferBuffer`, `SDL_UploadToGPUBuffer`, `SDL_UploadToGPUTexture`, and `SDL_GPUColorTargetInfo` take a `cycle` bool. With `cycle = true`, if the GPU might still be using the resource, SDL quietly switches to a fresh internal copy instead of overwriting data in flight. Use **`true` when you rewrite the same transfer buffer or buffer every frame** (dynamic sprites, particles). `false` is fine for one-shot uploads like ours. Cycling makes the *old contents* undefined for later commands, so rewrite everything you'll read.
 5. **Unmap before upload.** Map, write, then `SDL_UnmapGPUTransferBuffer`, *then* encode the copy. Never `SDL_free` the mapped pointer.
 6. **Pipeline format mismatch.** Build the pipeline's color target with `SDL_GetGPUSwapchainTextureFormat(device, window)`, *after* claiming the window. If you later change swapchain parameters (for example HDR), rebuild the pipeline.
@@ -825,7 +825,7 @@ int main(int, char**)
         Uint32 height = 0;
         if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, window, &swapchain, &width, &height)) {
             SDL_Log("SDL_WaitAndAcquireGPUSwapchainTexture: %s", SDL_GetError());
-            SDL_CancelGPUCommandBuffer(cmd); // allowed: nothing was acquired
+            SDL_CancelGPUCommandBuffer(cmd); // nothing was acquired; do not submit failed commands
             break;
         }
 
@@ -1049,4 +1049,4 @@ If any box fails, paste the exact error back to the assistant. Want to know what
 - Swapchain acquire: https://wiki.libsdl.org/SDL3/SDL_WaitAndAcquireGPUSwapchainTexture
 - Official-style examples: https://github.com/TheSpydog/SDL_gpu_examples (see `TexturedQuad.c`)
 - SDL_shadercross: https://github.com/libsdl-org/SDL_shadercross
-- Emerald (C++20 engine on SDL GPU): https://github.com/Ridejock/Emerald (`src/Renderer/Renderer.cpp`, `Shader.cpp`, `Pipeline.cpp`, `Texture.cpp`, `cmake/Shaders.cmake`, `docs/rendering.md`)
+- Emerald (C++20 engine on SDL GPU): https://github.com/Ridejock/Emerald (`src/Renderer/Renderer.cpp`, `src/Renderer/Shader.cpp`, `src/Renderer/Pipeline.cpp`, `src/Renderer/Texture.cpp`, `cmake/Shaders.cmake`, `docs/rendering.md`)

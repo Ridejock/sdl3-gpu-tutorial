@@ -323,7 +323,7 @@ int main(int, char**)
         Uint32 height = 0;
         if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, window, &swapchain, &width, &height)) {
             SDL_Log("SDL_WaitAndAcquireGPUSwapchainTexture: %s", SDL_GetError());
-            SDL_CancelGPUCommandBuffer(cmd); // allowed: nothing was acquired
+            SDL_CancelGPUCommandBuffer(cmd); // nothing was acquired; do not submit failed commands
             break;
         }
 
