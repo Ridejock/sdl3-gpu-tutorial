@@ -8,7 +8,7 @@ A small C++20 tutorial: open a window, create an SDL GPU device, and draw a spin
 
 ## Build and run
 
-You need CMake 3.24 or newer, a C++20 compiler, and a GPU (Lavapipe is enough on Linux). The first configure downloads and builds [SDL 3.4.16](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.16) and checks its SHA256. That can take a few minutes. Later rebuilds are quick. Nothing else is fetched.
+You need CMake 3.24 or newer, a C++20 compiler, and a GPU (Lavapipe is enough on Linux). The first configure downloads and builds [SDL 3.4.22](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22) and checks its SHA256. That can take a few minutes. Later rebuilds are quick. Nothing else is fetched.
 
 ```sh
 git clone https://github.com/Ridejock/sdl3-gpu-tutorial.git

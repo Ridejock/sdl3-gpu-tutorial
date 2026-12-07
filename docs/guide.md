@@ -21,7 +21,7 @@ This is the same path a real engine takes. Each section links to the matching fi
 
 This repository already contains a working setup (`CMakeLists.txt`, `CMakePresets.json`, and precompiled shaders). The fastest way to start is to build that, see the spinning quad, and then read the rest of the guide against code you know runs.
 
-You need CMake 3.24 or newer, a C++20 compiler, and a GPU (Lavapipe is enough on Linux). The first configure downloads and builds [SDL 3.4.16](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.16); that can take a few minutes. After that, rebuilds are quick. Linux package lists and a from-scratch CMake tour are in [Appendix A](#appendix-a-under-the-hood-diy-build-setup).
+You need CMake 3.24 or newer, a C++20 compiler, and a GPU (Lavapipe is enough on Linux). The first configure downloads and builds [SDL 3.4.22](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22); that can take a few minutes. After that, rebuilds are quick. Linux package lists and a from-scratch CMake tour are in [Appendix A](#appendix-a-under-the-hood-diy-build-setup).
 
 ```sh
 git clone https://github.com/Ridejock/sdl3-gpu-tutorial.git
@@ -476,7 +476,7 @@ SDL_Quit();
 
 ## 9. Common beginner pitfalls
 
-1. **Null swapchain texture isn't an error.** `SDL_WaitAndAcquireGPUSwapchainTexture` returns `true` but gives you `NULL` when the window is minimized or hidden. Skip drawing, but **still submit** the command buffer. And never call `SDL_CancelGPUCommandBuffer` *after* a swapchain texture was acquired, because the wiki says that's an error.
+1. **Null swapchain texture isn't an error.** `SDL_WaitAndAcquireGPUSwapchainTexture` returns `true` but gives you `NULL` when the window is minimized or hidden. Skip drawing, but **still submit** the command buffer. And never call `SDL_CancelGPUCommandBuffer` *after* a swapchain texture was acquired, because the wiki says that's an error. SDL 3.4.22, the version pinned here, returns that null texture for a minimized window on Windows. Older SDL, before 3.4.22, could return a tiny 8x8 swapchain on Windows when the window was minimized, so it still looked drawable.
 2. **Uniform slots and spaces.** `SDL_PushGPUVertexUniformData(cmd, 0, ...)` feeds `register(b0, space1)`, and `SDL_PushGPUFragmentUniformData(cmd, 0, ...)` feeds `register(b0, space3)`. Using the wrong space compiles fine and then silently reads garbage. Uniform data follows **std140** layout, so pad `float3` to 16 bytes or just use `float4`. Uniforms are for small data (around a matrix). For more, use a storage buffer.
 3. **Resource counts must match the shader.** `num_samplers`, `num_uniform_buffers`, `num_storage_textures`, and `num_storage_buffers` in `SDL_GPUShaderCreateInfo` must equal what the HLSL declares. shadercross can emit a reflection JSON with these counts (Emerald reads it in `src/Renderer/Shader.cpp`), so you don't have to hand-maintain them.
 4. **The `cycle` flag.** `SDL_MapGPUTransferBuffer`, `SDL_UploadToGPUBuffer`, `SDL_UploadToGPUTexture`, and `SDL_GPUColorTargetInfo` take a `cycle` bool. With `cycle = true`, if the GPU might still be using the resource, SDL quietly switches to a fresh internal copy instead of overwriting data in flight. Use **`true` when you rewrite the same transfer buffer or buffer every frame** (dynamic sprites, particles). `false` is fine for one-shot uploads like ours. Cycling makes the *old contents* undefined for later commands, so rewrite everything you'll read.
@@ -955,14 +955,14 @@ set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TESTS OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(SDL3
-    URL      https://github.com/libsdl-org/SDL/releases/download/release-3.4.16/SDL3-3.4.16.tar.gz
-    URL_HASH SHA256=7322236cd12090c3eb40b9728be4d49c76f66ad17d04369584d4ecad5cf77c68
+    URL      https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz
+    URL_HASH SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(SDL3)
 target_link_libraries(quad PRIVATE SDL3::SDL3)
 ```
 
-(Emerald pins SDL the same way in `cmake/Dependencies.cmake`.) The block above is the pin in this repo, SDL 3.4.16. If you are writing the file yourself, look up the latest stable SDL3 release and pin that tarball instead. A git submodule of SDL works too: `add_subdirectory(external/SDL)` instead of `FetchContent`. Pin the submodule to a release tag either way.
+(Emerald pins SDL the same way in `cmake/Dependencies.cmake`.) The block above is the pin in this repo, SDL 3.4.22. If you are writing the file yourself, look up the latest stable SDL3 release and pin that tarball instead. A git submodule of SDL works too: `add_subdirectory(external/SDL)` instead of `FetchContent`. Pin the submodule to a release tag either way.
 
 **Shaders.** `CMakeLists.txt` has `COMPILE_SHADERS` (default ON). When that option is ON and `shadercross` is on `PATH`, the build recompiles the HLSL. Otherwise it copies the precompiled `.spv`, `.dxil`, and `.msl` from `shaders/`. Those three formats are already committed, produced by shadercross, so Windows (D3D12) and macOS (Metal) can run without the tool. Getting shadercross:
 
@@ -999,7 +999,7 @@ Build setup (CMake, fetching SDL3, compiling shaders) is the least interesting p
 
 **Prompt 1: project skeleton**
 
-> Create a minimal C++20 CMake project called `sdl3_gpu_quad` with a single `src/main.cpp`. Fetch SDL3 with CMake `FetchContent` from the official release tarball. Pin the latest stable SDL3 release (not SDL2, and not `main`) with a `URL_HASH SHA256`. Build SDL statically and turn off SDL tests and examples. Add an option `USE_SYSTEM_SDL3` that uses `find_package(SDL3 CONFIG)` instead. Add a `CMakePresets.json` with `debug` and `release` presets. Use warnings `/W4 /permissive-` on MSVC and `-Wall -Wextra -Wpedantic` elsewhere. Do not use SDL_mixer, SDL_image, or any other SDL satellite library. Use only SDL3 core. The copy of this project in the repo pins SDL 3.4.16; replace that pin if it is no longer the latest stable.
+> Create a minimal C++20 CMake project called `sdl3_gpu_quad` with a single `src/main.cpp`. Fetch SDL3 with CMake `FetchContent` from the official release tarball. Pin the latest stable SDL3 release (not SDL2, and not `main`) with a `URL_HASH SHA256`. Build SDL statically and turn off SDL tests and examples. Add an option `USE_SYSTEM_SDL3` that uses `find_package(SDL3 CONFIG)` instead. Add a `CMakePresets.json` with `debug` and `release` presets. Use warnings `/W4 /permissive-` on MSVC and `-Wall -Wextra -Wpedantic` elsewhere. Do not use SDL_mixer, SDL_image, or any other SDL satellite library. Use only SDL3 core. The copy of this project in the repo pins SDL 3.4.22; replace that pin if it is no longer the latest stable.
 
 **Prompt 2: shader step**
 
@@ -1019,7 +1019,7 @@ Assistants are good at this setup, and they are often out of date. A common miss
 
 > Check that this project uses the latest stable SDL3 release and current CMake setup; update anything outdated before building.
 
-Ask it to confirm four things: the pin is the latest stable SDL3 (not SDL2, and not `main`), SDL_shadercross is current, the CMake minimum version and commands are valid today, and the install steps match the current SDL docs for your OS. This repo pins SDL 3.4.16. If a newer stable tag is out, use that pin (still with a SHA256), and don't copy 3.4.16 just because it appears below.
+Ask it to confirm four things: the pin is the latest stable SDL3 (not SDL2, and not `main`), SDL_shadercross is current, the CMake minimum version and commands are valid today, and the install steps match the current SDL docs for your OS. This repo pins SDL 3.4.22. If a newer stable tag is out, use that pin (still with a SHA256), and don't copy 3.4.22 just because it appears below.
 
 ### What the assistant should give you
 
