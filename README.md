@@ -20,13 +20,14 @@ cmake --build --preset debug
 
 On Visual Studio, use the "x64 Native Tools Command Prompt for VS 2022" and run `out\debug\Debug\quad.exe`. The `debug` preset name is the one in `CMakePresets.json`.
 
-The default build produces three programs:
+The default build produces four programs:
 
 | Program | What it is | Ninja or Makefiles | Visual Studio |
 | --- | --- | --- | --- |
 | `clear` | Part 1 Checkpoint A: a window cleared to dark blue, no shaders | `./out/debug/clear` | `out\debug\Debug\clear.exe` |
 | `quad` | Part 1: the spinning checkerboard | `./out/debug/quad` | `out\debug\Debug\quad.exe` |
 | `text` | Part 2: a title and a live frame-time line | `./out/debug/text` | `out\debug\Debug\text.exe` |
+| `palettes` | Part 3: four copies of one ship, in different palettes | `./out/debug/palettes` | `out\debug\Debug\palettes.exe` |
 
 Release uses the `release` preset and `out/release` (Visual Studio: `out\release\Release\`).
 
@@ -34,9 +35,10 @@ Release uses the `release` preset and `out/release` (Visual Studio: `out\release
 GUIDE_FRAMES=120 ./out/debug/clear  # quit after 120 frames
 GUIDE_FRAMES=120 ./out/debug/quad
 GUIDE_FRAMES=120 ./out/debug/text
+GUIDE_FRAMES=120 ./out/debug/palettes
 ```
 
-The log line `GPU driver: vulkan` (or `direct3d12`, or `metal`) means SDL picked a backend. `clear` is a dark empty window. `quad` shows the spinning checkerboard. `text` shows a title and a live frame-time line. Press **T** to switch between the font atlas and the hand-drawn bitmap font. The walkthrough is [Part 2: text](docs/part-02-text.md).
+The log line `GPU driver: vulkan` (or `direct3d12`, or `metal`) means SDL picked a backend. `clear` is a dark empty window. `quad` shows the spinning checkerboard. `text` shows a title and a live frame-time line. Press **T** to switch between the font atlas and the hand-drawn bitmap font. The walkthrough is [Part 2: text](docs/part-02-text.md). `palettes` shows four copies of one ship. Press **F** to turn the green ship white. The fourth ship fades from day to night and back. The walkthrough is [Part 3: palettes](docs/part-03-palettes.md).
 
 `cmake --build --preset debug --target clear` builds only the checkpoint.
 
@@ -46,17 +48,17 @@ Linux needs the usual X11/Wayland and Vulkan headers before SDL will configure. 
 
 ## Shaders
 
-`shaders/` and `parts/02-text/shaders/` hold the HLSL source and precompiled SPIR-V, DXIL, and MSL, so Windows and macOS can run without extra tools. If `shadercross` from [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) is on your `PATH`, the build recompiles the HLSL (that is the `COMPILE_SHADERS` option, on by default). Pass `-DCOMPILE_SHADERS=OFF` to always use the committed bytecode.
+`shaders/`, `parts/02-text/shaders/`, and `parts/03-palettes/shaders/` hold the HLSL source and precompiled SPIR-V, DXIL, and MSL, so Windows and macOS can run without extra tools. If `shadercross` from [SDL_shadercross](https://github.com/libsdl-org/SDL_shadercross) is on your `PATH`, the build recompiles the HLSL (that is the `COMPILE_SHADERS` option, on by default). Pass `-DCOMPILE_SHADERS=OFF` to always use the committed bytecode.
 
 ## What's next
 
-Part 1 is this quad. [Part 2](docs/part-02-text.md) draws text: a glyph is just that quad, it is satisfying to see your own words early, and score, lives, and a debug overlay all reuse it. Part 3 is palettes. The checkerboard and a 1-bit glyph are already indexed images, and a small color table is still how you get team colors, hit flashes, and quick programmer art. After that, a classic vector Asteroids game on the same setup: a line-list ship, a fixed timestep, rocks that split, and sound through SDL3's own audio streams. The first ship movement uses plain key checks so it flies quickly. A later part turns those checks into named actions (thrust, turn, fire, pause) bound to keys and gamepad buttons in a table, with rebinding and hot-plug. Every later part is **planned**. They will be released gradually, one part at a time. There are no dates.
+Part 1 is this quad. [Part 2](docs/part-02-text.md) draws text: a glyph is just that quad, it is satisfying to see your own words early, and score, lives, and a debug overlay all reuse it. [Part 3](docs/part-03-palettes.md) is palettes. The checkerboard and a 1-bit glyph are already indexed images, and a small color table is still how you get team colors, hit flashes, and quick programmer art. After that, a classic vector Asteroids game on the same setup: a line-list ship, a fixed timestep, rocks that split, and sound through SDL3's own audio streams. The first ship movement uses plain key checks so it flies quickly. A later part turns those checks into named actions (thrust, turn, fire, pause) bound to keys and gamepad buttons in a table, with rebinding and hot-plug. Every later part is **planned**. They will be released gradually, one part at a time. There are no dates.
 
 | Part | Title | Status |
 | --- | --- | --- |
 | 1 | Window, device, pipeline, textured quad | this repo |
 | 2 | Text: a font atlas | [this repo](docs/part-02-text.md) |
-| 3 | Palettes | planned |
+| 3 | Palettes | [this repo](docs/part-03-palettes.md) |
 | 4 | Vector ship as a line list | planned |
 | 5 | Fixed timestep, thrust, rotation, wrap (plain keys) | planned |
 | 6 | Dynamic vertex buffer | planned |

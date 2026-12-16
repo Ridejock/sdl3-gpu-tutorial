@@ -77,3 +77,4 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" ./out/release/clear
           xvfb-run -a -s "-screen 0 1280x720x24" ./out/release/quad
           xvfb-run -a -s "-screen 0 1280x720x24" ./out/release/text
+          xvfb-run -a -s "-screen 0 1280x720x24" ./out/release/palettes
