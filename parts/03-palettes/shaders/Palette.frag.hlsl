@@ -11,7 +11,9 @@ SamplerState PaletteSampler : register(s1, space2);
 cbuffer PaletteChoice : register(b0, space3)
 {
     float PaletteRow; // which row of the palette texture this draw uses
-    float3 Padding;
+    float Pad0;       // three floats, not a float3: a float3 would start at offset 4
+    float Pad1;
+    float Pad2;
 };
 
 float4 main(float2 texCoord : TEXCOORD0) : SV_Target0

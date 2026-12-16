@@ -6,7 +6,9 @@ using namespace metal;
 struct type_PaletteChoice
 {
     float PaletteRow;
-    packed_float3 Padding;
+    float Pad0;
+    float Pad1;
+    float Pad2;
 };
 
 struct main0_out
@@ -22,8 +24,8 @@ struct main0_in
 fragment main0_out main0(main0_in in [[stage_in]], constant type_PaletteChoice& PaletteChoice [[buffer(0)]], texture2d<float> Indexes [[texture(0)]], texture2d<float> Palette [[texture(1)]], sampler IndexSampler [[sampler(0)]], sampler PaletteSampler [[sampler(1)]])
 {
     main0_out out = {};
-    uint2 _42 = uint2(Palette.get_width(), Palette.get_height());
-    out.out_var_SV_Target0 = Palette.sample(PaletteSampler, float2((rint(Indexes.sample(IndexSampler, in.in_var_TEXCOORD0).x * 255.0) + 0.5) / float(_42.x), (PaletteChoice.PaletteRow + 0.5) / float(_42.y)));
+    uint2 _41 = uint2(Palette.get_width(), Palette.get_height());
+    out.out_var_SV_Target0 = Palette.sample(PaletteSampler, float2((rint(Indexes.sample(IndexSampler, in.in_var_TEXCOORD0).x * 255.0) + 0.5) / float(_41.x), (PaletteChoice.PaletteRow + 0.5) / float(_41.y)));
     return out;
 }
 

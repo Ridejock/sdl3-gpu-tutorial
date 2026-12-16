@@ -52,7 +52,7 @@ The swapchain texture is write-only, so download from your own buffer or offscre
 
 Submit does not wait, so last frame's draw may still be reading a vertex buffer while this frame wants to fill it again. Every SDL GPU call that writes a resource takes a `cycle` flag. With `cycle = true`, if that resource is still bound to a submitted command buffer, SDL rotates to a fresh internal copy instead of overwriting data in flight. The handle you hold stays the same.
 
-Part 2 already does this for the live text ([`parts/02-text/main.cpp`](../parts/02-text/main.cpp#L509-L521)):
+Part 2 already does this for the live text ([`parts/02-text/main.cpp`](../parts/02-text/main.cpp#L509-L522)). The snippet is trimmed: it leaves out the `if (mapped)` check and the `source` and `destination` setup.
 
 ```cpp
 void* mapped = SDL_MapGPUTransferBuffer(device, transfer, true);
@@ -400,7 +400,9 @@ SamplerState PaletteSampler : register(s1, space2);
 cbuffer PaletteChoice : register(b0, space3)
 {
     float PaletteRow; // which row of the palette texture this draw uses
-    float3 Padding;
+    float Pad0;       // three floats, not a float3: a float3 would start at offset 4
+    float Pad1;
+    float Pad2;
 };
 
 float4 main(float2 texCoord : TEXCOORD0) : SV_Target0
@@ -435,7 +437,7 @@ SDL_PushGPUFragmentUniformData(cmd, 0, &choice, sizeof(choice));
 SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
 ```
 
-`PaletteUniforms` is four floats, so it is 16 bytes and follows the uniform layout rules. Draw one ship (`kShips` is 1).
+`PaletteUniforms` is four floats, so it is 16 bytes and follows the uniform layout rules. The padding is three `float`s, not a `float3`: a `float3` has to start on a 16-byte boundary, and after `PaletteRow` it would start at offset 4. Draw one ship (`kShips` is 1).
 
 **Build and run: you should see** the same blue ship as step 4, in the middle. It looks the same, but the colors now come from the palette texture.
 
