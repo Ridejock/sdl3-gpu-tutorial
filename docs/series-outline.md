@@ -1,6 +1,6 @@
 # Series outline: Asteroids on SDL3 GPU
 
-**Part 1** is this guide ([guide.md](guide.md)): window → device → pipeline → textured quad. **Part 2** is text, immediately after, because a glyph is just that quad. **Part 3** is palettes, because that quad and a 1-bit glyph are already indexed images. The parts after Part 1 are planned. They will be released gradually, one part at a time. There are no dates.
+**Part 1** is this guide ([guide.md](guide.md)): window → device → pipeline → textured quad. **Part 2** is text, immediately after, because a glyph is just that quad. **Part 3** is palettes, because that quad and a 1-bit glyph are already indexed images. The parts after Part 3 are planned. They will be released gradually, one part at a time. There are no dates.
 
 The series then builds a complete classic vector Asteroids on top of that exact setup. Everything stays **standalone SDL3**: plain C++20, SDL3 core only, and no engine. Audio uses SDL3 core audio streams with a tiny custom mixer, **never SDL_mixer**.
 
@@ -12,7 +12,7 @@ Each part ends with a runnable build, a short "what changed" diff, and a 1-post 
 | --- | --- | --- | --- |
 | 1 | **Textured quad** | This guide: window, GPU device, pipeline, one spinning checkerboard quad | A spinning checkerboard quad |
 | 2 | **Text: a font atlas** | A glyph is that same quad. Recommended: bake glyphs with stb_truetype. Optional old-school path: a hand-drawn bitmap font. Upload one atlas, draw glyph quads with alpha blend and pixel snapping. See below. | Your own words on screen |
-| 3 | **Palettes** | An index grid plus a color table. Expand to RGBA on the CPU, or look the index up in a palette texture in the fragment shader. Nearest sampling. See below. | One sprite in two color schemes |
+| 3 | **Palettes** | An index grid plus a color table. Expand to RGBA on the CPU, or look the index up in a palette texture in the fragment shader. Nearest sampling. See below. | Four copies of one ship |
 | 4 | **Vector ship as a line list** | `SDL_GPU_PRIMITIVETYPE_LINELIST` pipeline, colour-only shader (no texture), shape data as a `constexpr std::array` of points, one model→clip transform pushed as a uniform | A white triangle ship in the centre |
 | 5 | **Fixed timestep, thrust, rotation, wrap** | `SDL_GetTicksNS` fixed 120 Hz update + interpolation, plain `SDL_GetKeyboardState` checks (temporary; see Part 8), velocity/drag, screen wrap with `std::fmod` | Ship flies, rotates, wraps around the edges |
 | 6 | **Dynamic vertex buffer** | Rebuild a per-frame line buffer: transfer buffer mapped with **`cycle = true`**, a single upload per frame, one draw call for all lines | Many shapes drawn with one buffer/draw |
@@ -104,6 +104,8 @@ Bake whichever source you picked into **one texture atlas** (a single image of g
 **Fonts you can ship.** A TTF has to be one you are allowed to redistribute: an [OFL](https://openfontlicense.org/) font (SIL Open Font License) or a CC0 font, with its license file kept next to the font. Don't drop in a font from the operating system, and don't use a commercial face. The hand-drawn bitmap font above is original pixels, so it is license-free.
 
 ## Part 3: palettes
+
+The code is [`parts/03-palettes/`](../parts/03-palettes/) and the step-by-step walkthrough is [part-03-palettes.md](part-03-palettes.md).
 
 A palette image, also called an indexed-color image, is two small pieces of data. The picture is a grid of index numbers, one per pixel: "use color 0", "use color 3", and so on. The palette is the color table those numbers point at: index 0 is this RGBA, index 1 is that RGBA. The color lives only in the table.
 

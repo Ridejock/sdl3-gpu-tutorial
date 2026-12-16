@@ -107,3 +107,10 @@ add_custom_command(TARGET text POST_BUILD
             "${CMAKE_SOURCE_DIR}/parts/02-text/fonts"
             "$<TARGET_FILE_DIR:text>/fonts"
     VERBATIM)
+
+# Part 3. Palettes: an index texture plus a palette texture.
+add_executable(palettes parts/03-palettes/main.cpp)
+target_link_libraries(palettes PRIVATE SDL3::SDL3)
+sdl3_gpu_apply_warnings(palettes)
+sdl3_gpu_shaders(palettes "${CMAKE_SOURCE_DIR}/parts/03-palettes/shaders"
+    Palette.vert vertex Palette.frag fragment Color.frag fragment)
